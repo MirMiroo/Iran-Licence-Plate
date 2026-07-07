@@ -8,4 +8,5 @@ runs/
 nul
 database/*.db
 database/*.sqlite3
-models/*.pt
+# models/*.pt (Commented out because these specific models are small enough for GitHub)
+captures/
