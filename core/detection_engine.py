@@ -3,6 +3,9 @@ import numpy as np
 import time
 from pathlib import Path
 from typing import List, Tuple, Dict
+import logging
+
+logger = logging.getLogger(__name__)
 
 from core.ml_runtime import configure_ml_runtime_environment, quiet_third_party_output
 
@@ -80,12 +83,12 @@ class HybridPlateDetector:
                     and h > self.plate_config["min_height"]
                     and area > self.plate_config["min_area"]
                 ):
-                    confidence = min(area / 10000, 1.0) * 0.9
+                    confidence = min(area / 30000, 1.0) * 0.6
                     detections.append((float(x), float(y), float(x + w), float(y + h), confidence))
 
             return detections
         except Exception as e:
-            print(f"Error in color-based detection: {e}")
+            logger.exception(f"Error in color-based detection: {e}")
             return []
 
     def detect_plates_contour_based(self, image: np.ndarray) -> List[Tuple[float, float, float, float, float]]:
@@ -109,12 +112,12 @@ class HybridPlateDetector:
                     and w > self.plate_config["min_width"]
                     and h > self.plate_config["min_height"]
                 ):
-                    confidence = min(area / 10000, 1.0) * 0.80
+                    confidence = min(area / 30000, 1.0) * 0.5
                     detections.append((float(x), float(y), float(x + w), float(y + h), confidence))
 
             return detections
         except Exception as e:
-            print(f"Error in contour-based detection: {e}")
+            logger.exception(f"Error in contour-based detection: {e}")
             return []
 
     @staticmethod
@@ -166,14 +169,14 @@ class HybridPlateDetector:
                 adjusted_conf = self._adjust_area_confidence(conf, 0.9, scale_x, scale_y)
                 detections.append(((x1, y1, x2, y2), adjusted_conf, "color"))
         except Exception as e:
-            print(f"Color detection error: {e}")
+            logger.exception(f"Color detection error: {e}")
 
         try:
             for x1, y1, x2, y2, conf in self.detect_plates_contour_based(processing_image):
                 adjusted_conf = self._adjust_area_confidence(conf, 0.8, scale_x, scale_y)
                 detections.append(((x1, y1, x2, y2), adjusted_conf, "contour"))
         except Exception as e:
-            print(f"Contour detection error: {e}")
+            logger.exception(f"Contour detection error: {e}")
 
         if detections:
             fast_boxes = [(d[0][0], d[0][1], d[0][2], d[0][3], d[1]) for d in detections]
@@ -183,6 +186,7 @@ class HybridPlateDetector:
                 fast_results.append((scaled_bbox, box[4], "fast"))
 
         if any(result[1] > 0.65 for result in fast_results):
+            # This threshold is now harder to reach, ensuring YOLO runs more frequently
             return fast_results
 
         if self.yolo_engine is not None:
@@ -197,7 +201,7 @@ class HybridPlateDetector:
                         scaled_bbox = self._scale_bbox(bbox, scale_x, scale_y)
                         yolo_results.append((scaled_bbox, conf, "yolo"))
             except Exception as e:
-                print(f"YOLO detection error: {e}")
+                logger.exception(f"YOLO detection error: {e}")
 
             if yolo_results:
                 return yolo_results
@@ -237,21 +241,21 @@ class PlateDetectionEngine:
         try:
             with quiet_third_party_output():
                 self.model = YOLO(self.model_name)
-            print(f"Model {self.model_name} loaded successfully")
+            logger.info(f"Model {self.model_name} loaded successfully")
         except Exception as e:
             fallback_model = Path("models/plate_best.pt")
             if str(self.model_name).endswith("plateYolo.pt") and fallback_model.exists():
-                print(
+                logger.warning(
                     f"Primary model {self.model_name} failed to load ({e}). "
                     f"Falling back to {fallback_model}."
                 )
                 self.model_name = str(fallback_model)
                 with quiet_third_party_output():
                     self.model = YOLO(self.model_name)
-                print(f"Model {self.model_name} loaded successfully")
+                logger.info(f"Model {self.model_name} loaded successfully")
                 return
 
-            print(f"Error loading model: {e}")
+            logger.exception(f"Error loading model: {e}")
             raise
 
     def detect_plates(self, image: np.ndarray) -> List[Tuple[Tuple[float, float, float, float], float]]:
@@ -298,7 +302,7 @@ class PlateDetectionEngine:
             return detections
 
         except Exception as e:
-            print(f"Error during YOLO detection: {e}")
+            logger.exception(f"Error during YOLO detection: {e}")
             return []
 
     def detect_plates_batch(self, images: List[np.ndarray]) -> List[List[Tuple[Tuple[float, float, float, float], float]]]:

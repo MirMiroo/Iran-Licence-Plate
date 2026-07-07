@@ -73,8 +73,16 @@ class DetectionController:
         detections_output = []
         plate_detections = self.detection_engine.detect_plates(frame)
 
+        height, width = frame.shape[:2]
         for bbox, detection_conf in plate_detections:
-            x1, y1, x2, y2 = [int(v) for v in bbox]
+            x1 = max(0, min(int(bbox[0]), width))
+            y1 = max(0, min(int(bbox[1]), height))
+            x2 = max(0, min(int(bbox[2]), width))
+            y2 = max(0, min(int(bbox[3]), height))
+            
+            if x2 <= x1 or y2 <= y1:
+                continue
+                
             plate_image = self.preprocessor.crop_region(frame, (x1, y1, x2, y2))
             plate_text, ocr_conf = self.ocr_engine.extract_text(plate_image)
 

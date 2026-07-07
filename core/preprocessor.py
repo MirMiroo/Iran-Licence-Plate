@@ -1,6 +1,9 @@
 import cv2
 import numpy as np
 from typing import List, Tuple, Optional
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class ImagePreprocessor:
@@ -165,7 +168,7 @@ class ImagePreprocessor:
                 return True
             return bool(cv2.imwrite(path, image))
         except Exception as e:
-            print(f"Error saving image: {e}")
+            logger.error(f"Error saving image: {e}")
             return False
 
     @staticmethod
@@ -179,7 +182,7 @@ class ImagePreprocessor:
                     return image
             return cv2.imread(path)
         except Exception as e:
-            print(f"Error loading image: {e}")
+            logger.error(f"Error loading image: {e}")
             return None
 
     @staticmethod

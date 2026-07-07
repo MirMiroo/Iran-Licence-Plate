@@ -4,6 +4,9 @@ import sys
 import types
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+import logging
+
+logger = logging.getLogger(__name__)
 
 import cv2
 import easyocr
@@ -90,9 +93,10 @@ class PersianOCREngine:
                 self.char_model = YOLO(str(model_path))
                 self.char_model_type = "ultralytics"
                 self.char_model_path = str(model_path)
-                print(f"Character model {model_path} loaded successfully")
+                logger.info(f"Character model {model_path} loaded successfully")
                 return
-            except Exception:
+            except Exception as e:
+                logger.exception(f"Error loading ultralytics char model: {e}")
                 self.char_model = None
 
         # Fallback for legacy YOLOv5 custom weights.
@@ -113,14 +117,14 @@ class PersianOCREngine:
                     )
                 self.char_model_type = "yolov5"
                 self.char_model_path = str(model_path)
-                print(f"Character YOLOv5 model {model_path} loaded successfully")
+                logger.info(f"Character YOLOv5 model {model_path} loaded successfully")
                 return
 
             if not self._allow_yolov5_download():
-                print("YOLOv5 character repo not found; using EasyOCR fallback.")
+                logger.warning("YOLOv5 character repo not found; using EasyOCR fallback.")
                 return
 
-            print("YOLOv5 character repo not found; downloading with torch.hub...")
+            logger.info("YOLOv5 character repo not found; downloading with torch.hub...")
             with quiet_third_party_output(allow_autoinstall=True):
                 self.char_model = torch.hub.load(
                     "ultralytics/yolov5",
@@ -133,9 +137,9 @@ class PersianOCREngine:
             self._bind_yolov5_models_package(hub_repo)
             self.char_model_type = "yolov5"
             self.char_model_path = str(model_path)
-            print(f"Character YOLOv5 model {model_path} loaded successfully (torch.hub)")
+            logger.info(f"Character YOLOv5 model {model_path} loaded successfully (torch.hub)")
         except Exception as e:
-            print(f"Error loading character model: {e}")
+            logger.exception(f"Error loading character model: {e}")
             self.char_model = None
             self.char_model_type = ""
 
@@ -200,9 +204,9 @@ class PersianOCREngine:
     def _load_easyocr_reader(self):
         try:
             self.reader = easyocr.Reader(self.languages, gpu=self.gpu)
-            print("OCR reader loaded successfully")
+            logger.info("OCR reader loaded successfully")
         except Exception as e:
-            print(f"Error loading OCR reader: {e}")
+            logger.exception(f"Error loading OCR reader: {e}")
             if self.gpu:
                 self.reader = easyocr.Reader(self.languages, gpu=False)
                 self.gpu = False
@@ -269,7 +273,7 @@ class PersianOCREngine:
                 return "", 0.0
             return text, avg_conf
         except Exception as e:
-            print(f"Character YOLO OCR error: {e}")
+            logger.exception(f"Character YOLO OCR error: {e}")
             return "", 0.0
 
     def _extract_with_char_yolov5(self, image: np.ndarray) -> Tuple[str, float]:
@@ -315,7 +319,7 @@ class PersianOCREngine:
                 return "", 0.0
             return text, avg_conf
         except Exception as e:
-            print(f"Character YOLOv5 OCR error: {e}")
+            logger.exception(f"Character YOLOv5 OCR error: {e}")
             return "", 0.0
 
     def _extract_with_easyocr(self, image: np.ndarray, confidence_threshold: float) -> Tuple[str, float]:
@@ -346,7 +350,7 @@ class PersianOCREngine:
                 return "", 0.0
             return text, (sum(confidences) / len(confidences))
         except Exception as e:
-            print(f"EasyOCR error: {e}")
+            logger.exception(f"EasyOCR error: {e}")
             return "", 0.0
 
     def _map_yolo_char(self, raw_name: str) -> str:
@@ -372,15 +376,11 @@ class PersianOCREngine:
         patterns = [
             r"\d{2}[A-Z\u0622-\u06cc]\d{5}",
             r"\d{2}[\u0622-\u06cc]{1,2}\d{5}",
-            r"\d{8}",
         ]
         for pattern in patterns:
             matches = re.findall(pattern, text)
             if matches:
                 return matches[0]
-        digits = "".join(re.findall(r"\d", text))
-        if len(digits) >= 8:
-            return digits[:8]
         return ""
 
     @staticmethod

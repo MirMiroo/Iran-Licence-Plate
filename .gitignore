@@ -6,3 +6,6 @@ datasets/
 runs/
 *.zip
 nul
+database/*.db
+database/*.sqlite3
+models/*.pt

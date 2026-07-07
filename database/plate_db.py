@@ -36,15 +36,6 @@ class PlateDatabase:
             )
         ''')
 
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS detection_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                plate_id INTEGER NOT NULL,
-                detection_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(plate_id) REFERENCES detected_plates(id)
-            )
-        ''')
-
         self.connection.commit()
 
     def insert_plate(self, plate_number: str, full_image_path: str = None,
@@ -73,7 +64,7 @@ class PlateDatabase:
             result = cursor.fetchone()
         if result:
             detected_time = datetime.fromisoformat(result[1])
-            time_diff = (datetime.now() - detected_time).total_seconds()
+            time_diff = (datetime.utcnow() - detected_time).total_seconds()
             if time_diff < time_window_seconds:
                 return result
         return None
