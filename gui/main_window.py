@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 
 import re
 
@@ -1639,6 +1639,8 @@ class PersianPlateDetectorGUI(QMainWindow):
 
         """Add detection to live table."""
 
+        v_bar = self.live_detections.verticalScrollBar()
+        is_at_bottom = v_bar.value() == v_bar.maximum()
         row_position = self.live_detections.rowCount()
 
         self.live_detections.insertRow(row_position)
@@ -1681,13 +1683,16 @@ class PersianPlateDetectorGUI(QMainWindow):
 
         # Scroll to latest
 
-        self.live_detections.scrollToBottom()
+
+
+        if is_at_bottom:
+            self.live_detections.scrollToBottom()
 
 
 
         # Keep only last 10 detections
 
-        if self.live_detections.rowCount() > 10:
+        if self.live_detections.rowCount() > 1000:
 
             self.live_detections.removeRow(0)
 
@@ -1793,7 +1798,7 @@ class PersianPlateDetectorGUI(QMainWindow):
 
         file_dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
 
-        file_dialog.setNameFilter("Image Files (*.jpg *.jpeg *.png *.bmp)")
+        file_dialog.setNameFilter("Media Files (*.jpg *.jpeg *.png *.bmp *.mp4 *.avi *.mkv *.mov);;Image Files (*.jpg *.jpeg *.png *.bmp);;Video Files (*.mp4 *.avi *.mkv *.mov)")
 
 
 
@@ -1801,7 +1806,7 @@ class PersianPlateDetectorGUI(QMainWindow):
 
             self.batch_image_paths = file_dialog.selectedFiles()
 
-            self.batch_files_label.setText(f"انتخاب شده: {len(self.batch_image_paths)} تصویر")
+            self.batch_files_label.setText(f"انتخاب شده: {len(self.batch_image_paths)} فایل")
 
             self.process_batch_btn.setEnabled(True)
 
@@ -1813,7 +1818,7 @@ class PersianPlateDetectorGUI(QMainWindow):
 
         if not self.batch_image_paths:
 
-            self.showMessage("هیچ تصویری انتخاب نشده است", "warning")
+            self.showMessage("هیچ فایلی انتخاب نشده است", "warning")
 
             return
 

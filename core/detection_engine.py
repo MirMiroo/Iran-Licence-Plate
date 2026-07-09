@@ -28,8 +28,13 @@ class HybridPlateDetector:
             "min_width": 20,
             "min_height": 8,
             "min_area": 150,
-            "color_lower_hsv": (0, 0, 150),
-            "color_upper_hsv": (255, 60, 255),
+            "color_ranges": [
+                {"lower": (0, 0, 150), "upper": (180, 60, 255)},     # White/Silver
+                {"lower": (15, 80, 150), "upper": (35, 255, 255)},   # Yellow (Taxis)
+                {"lower": (35, 50, 50), "upper": (85, 255, 255)},    # Green (Police)
+                {"lower": (0, 100, 100), "upper": (10, 255, 255)},   # Red (Gov/Test) part 1
+                {"lower": (160, 100, 100), "upper": (180, 255, 255)},# Red (Gov/Test) part 2
+            ]
         }
 
     def _prepare_processing_image(self, image: np.ndarray) -> Tuple[np.ndarray, float, float]:
@@ -62,12 +67,16 @@ class HybridPlateDetector:
     def detect_plates_color_based(self, image: np.ndarray) -> List[Tuple[float, float, float, float, float]]:
         try:
             hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-            lower = np.array(self.plate_config["color_lower_hsv"])
-            upper = np.array(self.plate_config["color_upper_hsv"])
-            mask = cv2.inRange(hsv, lower, upper)
+            combined_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
+            
+            for color_range in self.plate_config.get("color_ranges", []):
+                lower = np.array(color_range["lower"])
+                upper = np.array(color_range["upper"])
+                mask = cv2.inRange(hsv, lower, upper)
+                combined_mask = cv2.bitwise_or(combined_mask, mask)
 
             kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+            mask = cv2.morphologyEx(combined_mask, cv2.MORPH_CLOSE, kernel)
             mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
 
             contours, _ = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
@@ -95,8 +104,14 @@ class HybridPlateDetector:
         try:
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-            _, binary = cv2.threshold(blurred, 150, 255, cv2.THRESH_BINARY)
-            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+            
+            # Use adaptive thresholding to find high contrast areas (like plate text)
+            binary = cv2.adaptiveThreshold(
+                blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 19, 9
+            )
+            
+            # Use a wider horizontal kernel to connect text characters into a single rectangle
+            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 5))
             processed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
 
             contours, _ = cv2.findContours(processed, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)

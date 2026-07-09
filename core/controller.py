@@ -47,20 +47,45 @@ class DetectionController:
 
     def process_batch(self, image_paths: List[str]) -> List[dict]:
         all_results = []
-        for image_path in image_paths:
-            image = self.preprocessor.load_image(image_path)
-            if image is None:
-                continue
+        for file_path in image_paths:
+            ext = Path(file_path).suffix.lower()
+            if ext in ['.mp4', '.avi', '.mkv', '.mov']:
+                cap = cv2.VideoCapture(file_path)
+                frame_count = 0
+                while cap.isOpened():
+                    ret, frame = cap.read()
+                    if not ret:
+                        break
+                    frame_count += 1
+                    
+                    # Process 1 frame every 10 frames to avoid huge duplicate detections
+                    if frame_count % 10 != 0:
+                        continue
+                        
+                    detections = self._process_image(
+                        frame,
+                        save_images=False,
+                        check_duplicates=False,
+                        include_unknown=True,
+                    )
+                    for item in detections:
+                        item["full_image_path"] = f"{file_path}_frame{frame_count}"
+                    all_results.extend(detections)
+                cap.release()
+            else:
+                image = self.preprocessor.load_image(file_path)
+                if image is None:
+                    continue
 
-            detections = self._process_image(
-                image,
-                save_images=False,
-                check_duplicates=False,
-                include_unknown=True,
-            )
-            for item in detections:
-                item["full_image_path"] = image_path
-            all_results.extend(detections)
+                detections = self._process_image(
+                    image,
+                    save_images=False,
+                    check_duplicates=False,
+                    include_unknown=True,
+                )
+                for item in detections:
+                    item["full_image_path"] = file_path
+                all_results.extend(detections)
         return all_results
 
     def _process_image(

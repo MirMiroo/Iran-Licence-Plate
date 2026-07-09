@@ -1,0 +1,7 @@
+27: QLabel, QTabWidget, QTableWidget, QTableWidgetItem, QFileDialog,
+674: tabs.addTab(self._create_batch_processing_tab(), "پردازش دسته‌ای")
+823: self.process_batch_btn = QPushButton("پردازش دسته‌ای")
+1792: file_dialog = QFileDialog()
+1794: file_dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
+2016: export_path, _ = QFileDialog.getSaveFileName(self, "خروجی CSV", "", "CSV Files (*.csv)")
+2060: export_path, _ = QFileDialog.getSaveFileName(self, "خروجی Excel", "", "Excel Files (*.xlsx)")
